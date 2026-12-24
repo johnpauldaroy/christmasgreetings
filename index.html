@@ -389,9 +389,10 @@ function build() {
 function mix2(a, b, k) { return '#' + mix(a, b, k).match(/\d+/g).map(v => (+v).toString(16).padStart(2, '0')).join(''); }
 
 const ease = x => x * x * (3 - 2 * x);
-const wave = (deg, r, idx, t) => {
+const wave = (deg, r, idx, t, full) => {
   if (still.matches) return .5 + .5 * Math.cos(idx * Math.PI + t * 1.1);   // slow glow only, for people who ask for less motion
-  const s = [
+  if (!full) return ease(.5 + .5 * Math.cos(rad(deg) * 2 - t * 3));          // a lit ring: its lights run round and round
+  const s = [                                                      // all seven lit: the full show, looping through four patterns
     .5 + .5 * Math.cos(rad(deg) * 5 - t * 2.6),                    // five arms turning
     .5 + .5 * Math.cos(r * 9 - t * 3.2),                           // rippling outward
     .5 + .5 * Math.cos(rad(deg) * 5 + r * 8 - t * 2.8),            // spiral
@@ -431,20 +432,17 @@ function draw(now) {
   cx.lineJoin = 'round';
   for (const p of panels) {
     cx.fillStyle = 'rgba(241,244,236,.17)'; cx.fill(p.path);
-    const L = level(p.ring, p.deg, now), w = wave(p.deg, p.r, p.idx, t);
-    if (L < 1) {                                                   // not lit yet: a soft wave of its colour still passes through
-      const idle = .5 + .5 * Math.cos(p.r * 5.5 - t * 1.5 + Math.sin(rad(p.deg)) * .6);
-      cx.globalAlpha = .1 + .62 * idle * idle * idle; cx.fillStyle = p.g; cx.fill(p.path); cx.globalAlpha = 1;
-      cx.strokeStyle = 'rgba(241,244,236,.2)'; cx.lineWidth = .003; cx.stroke(p.path);
-    }
+    const L = level(p.ring, p.deg, now);
+    if (L < 1) { cx.strokeStyle = 'rgba(241,244,236,.2)'; cx.lineWidth = .003; cx.stroke(p.path); }   // not lit yet: still
     if (L > 0) {
-      cx.globalAlpha = L; cx.fillStyle = p.g; cx.fill(p.path);
-      cx.globalAlpha = L * w * .95; cx.fillStyle = p.hot; cx.fill(p.path); cx.globalAlpha = 1;
+      const w = n ? wave(p.deg, p.r, p.idx, t, n === SITES.length) : .5;   // the star holds steady until the first tap
+      cx.globalAlpha = L * (.5 + .5 * Math.min(1, w * 2)); cx.fillStyle = p.g; cx.fill(p.path);
+      cx.globalAlpha = L * Math.max(0, w * 1.5 - .5) * .95; cx.fillStyle = p.hot; cx.fill(p.path); cx.globalAlpha = 1;
     }
   }
   for (const b of bulbs) {
     const L = level(b.ring, b.deg, now), on = .5 + .5 * Math.cos(b.i * TAU / 5 - t * (still.matches ? 1 : 3.6));
-    cx.fillStyle = L > 0 ? 'rgba(255,250,232,' + (.25 + .75 * on * L) + ')' : 'rgba(255,240,205,' + (.12 + .6 * on * on) + ')';
+    cx.fillStyle = L > 0 ? 'rgba(255,250,232,' + (.25 + .75 * on * L) + ')' : 'rgba(241,244,236,.25)';
     cx.beginPath(); cx.arc(b.x, b.y, L > 0 ? .007 + .004 * on : .0065, 0, TAU); cx.fill();
   }
   bx.clearRect(0, 0, bl.width, bl.height); bx.drawImage(cv, 0, 0, bl.width, bl.height);
